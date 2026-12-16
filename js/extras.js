@@ -1,7 +1,7 @@
 // Spielgefühl: ruhige Klänge und Musik, Intro, Abzeichen, Tagesaufgabe, Tipps für die ersten Partien, QR-Code
-import { T } from './i18n.js?v=9';
-import qrcode from './vendor/qrcode.js?v=9';
-import * as S from './sound.js?v=9';
+import { T } from './i18n.js?v=10';
+import qrcode from './vendor/qrcode.js?v=10';
+import * as S from './sound.js?v=10';
 
 const ls = (k, d) => { try { const x = JSON.parse(localStorage.getItem(k) || 'null'); return x ?? d; } catch { return d; } };
 const lsSet = (k, v) => localStorage.setItem(k, JSON.stringify(v));
@@ -14,7 +14,7 @@ export const musicWanted = () => localStorage.getItem('ls-music') === '1';
 addEventListener('pointerdown', () => { if (soundOn() || musicWanted()) S.unlock(); if (musicWanted() && !musicOn) startMusic(); }, { passive: true });
 document.addEventListener('visibilitychange', () => S.suspend(document.hidden));
 const FX_SOUND = { draw: 'draw', exchange: 'place', discard: 'place', twin: 'flip', glance: 'flip', prowl: 'flip', pounce: 'place', call: 'roar', magic: 'magic', brueller: 'roar', komet: 'magic', wunschruf: 'magic', eclipse: 'magic', constellation: 'star', pranke: 'place', startPeek: 'flip' };
-const VOL = { roar: .5, flip: 1, place: .75, draw: 1, turn: .8, magic: .85, star: .8, tick: .8, win: .9 };
+const VOL = { roar: 1, flip: 1, place: 1, draw: 1, turn: 1, magic: 1, star: 1, tick: 1, win: 1 }; // Ausgleich steckt schon in sound.js (wie auf der Auswahlseite)
 export function sfx(name) {
   if (!soundOn()) return;
   const k = VOL[name] !== undefined ? name : FX_SOUND[name]; if (!k) return;

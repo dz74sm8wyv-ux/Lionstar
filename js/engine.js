@@ -279,8 +279,8 @@ export function applyAction(state, pid, a) {
       if (!top) return err('Ablage leer');
       if (top.m !== undefined) return err('Zauberkarten kann man nicht von der Ablage nehmen');
       if ('i' in a && !me.cards[a.i]) return err('Wähle eine eigene Karte');
+      state.drawn = { card: top, from: 'discard', topBy: state.topBy };
       state.discard.pop(); state.topBy = null;
-      state.drawn = { card: top, from: 'discard' };
       state.phase = 'drawn';
       fx(state, { kind: 'draw', p: pi, from: 'discard' });
       log(state, '{p0} nimmt die {p1} von der Ablage.', { p0: name, p1: vname(top.v) });
@@ -301,7 +301,7 @@ export function applyAction(state, pid, a) {
     }
     case 'discardDrawn': {
       if (state.phase !== 'drawn') return err('Nicht jetzt');
-      if (state.drawn.from === 'discard') return err('Karte von der Ablage muss getauscht werden');
+      if (state.drawn.from === 'discard') return err('Karte von der Ablage muss getauscht oder zurückgelegt werden');
       const c = state.drawn.card, from = state.drawn.from;
       state.drawn = null;
       toDiscard(state, c, pi);
@@ -346,9 +346,10 @@ export function applyAction(state, pid, a) {
         log(state, idx.length === 2 ? '🦁 Löwenpaar! {n} legt {k}× die {v} ab und hat nur noch {c} Karten.' : '🦁 Rudel! {n} legt {k}× die {v} ab und hat nur noch {c} Karten.', { n: name, k: idx.length, v: vname(vals[0]), c: me.cards.length });
       } else {
         for (const i of idx) me.cards[i].up = true;
+        me.twOpen = idx.map(i => me.cards[i].id); // bleiben nur offen, bis die Person wieder dran ist
         me.cards.push(nc);
         fx(state, { kind: 'twin', p: pi, idx, ok: false, from, add: me.cards.length - 1 });
-        log(state, idx.length === 2 ? '{n} versucht ein Löwenpaar: {v} – nicht gleich. Die Karten bleiben offen, die gezogene Karte kommt dazu.' : '{n} versucht ein Rudel: {v} – nicht gleich. Die Karten bleiben offen, die gezogene Karte kommt dazu.', { n: name, v: vals.map(vname).join(', ') });
+        log(state, idx.length === 2 ? '{n} versucht ein Löwenpaar: {v} – nicht gleich. Die Karten bleiben bis zum nächsten Zug offen, die gezogene Karte kommt dazu.' : '{n} versucht ein Rudel: {v} – nicht gleich. Die Karten bleiben bis zum nächsten Zug offen, die gezogene Karte kommt dazu.', { n: name, v: vals.map(vname).join(', ') });
       }
       endTurn(state);
       return done(state, reveals);
@@ -452,9 +453,17 @@ export function applyAction(state, pid, a) {
       endTurn(state);
       return done(state, reveals);
     }
-    case 'skipAbility': {
+    case 'returnDiscard': { // aus Versehen von der Ablage genommen: offen zurücklegen, Zug beginnt neu
+      if (state.phase !== 'drawn' || state.drawn.from !== 'discard') return err('Nicht jetzt');
+      const c = state.drawn.card;
+      state.discard.push(c); state.topBy = state.drawn.topBy ?? null;
+      state.drawn = null; state.phase = 'turn';
+      fx(state, { kind: 'discard', p: pi });
+      log(state, '{p0} legt die {p1} zurück auf die Ablage.', { p0: name, p1: vname(c.v) });
+      return done(state, reveals);
+    }
+    case 'skipAbility': { // jede Aktion und jede Zauberkarte darf man auslassen
       if (state.phase !== 'ability') return err('Nicht jetzt');
-      if (['wunschruf', 'finsternis'].includes(state.ability) && canUseAbility(state, pi, state.ability)) return err('Zauberkarten müssen ausgeführt werden');
       log(state, '{p0} verzichtet auf die Aktion.', { p0: name });
       endTurn(state);
       return done(state, reveals);
@@ -552,6 +561,10 @@ function advance(state) {
   for (let k = 0; k < n; k++) {
     state.turn = (state.turn + 1) % n;
     const p = state.players[state.turn];
+    if (p.twOpen?.length) { // misslungenes Löwenpaar/Rudel: zu Beginn des nächsten eigenen Zugs wieder verdeckt
+      for (const c of p.cards) if (p.twOpen.includes(c.id)) c.up = false;
+      p.twOpen = [];
+    }
     if (!p.away && !(state.mode === 'easy' && p.turns >= EASY_TURNS)) return;
     if (p.away && state.finalBy !== null && --state.finalTurnsLeft <= 0) return endRound(state);
   }
