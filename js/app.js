@@ -1,8 +1,8 @@
-import { Host, Client, CODE_RE, AVATARS, PETS } from './net.js?v=8';
-import { abilityOf, EMOTES, EMOTE_GROUPS, EASY_TURNS } from './engine.js?v=8';
-import { initAmbient, fireworks, roarAll } from './ambient.js?v=8';
-import { initLandscape } from './landscape.js?v=8';
-import { cardMarkup, cardName, lionHead, lionCrest, setBackStyle } from './cards.js?v=8';
+import { Host, Client, CODE_RE, AVATARS, PETS } from './net.js?v=9';
+import { abilityOf, EMOTES, EMOTE_GROUPS, EASY_TURNS } from './engine.js?v=9';
+import { initAmbient, fireworks, roarAll } from './ambient.js?v=9';
+import { initLandscape } from './landscape.js?v=9';
+import { cardMarkup, cardName, lionHead, lionCrest, setBackStyle } from './cards.js?v=9';
 const darkMQ = matchMedia('(prefers-color-scheme: dark)');
 // Design: automatisch nach Gerät (Standard), oder fest hell/dunkel. Dunkel = Nachtlandschaft, dunkle Fenster, dunkle Kartenrückseiten
 const THEMES = ['auto', 'light', 'dark'];
@@ -16,13 +16,23 @@ function applyTheme() {
 }
 applyTheme();
 darkMQ.addEventListener?.('change', () => { applyTheme(); if (typeof render === 'function' && view) render(); });
-import { T, getLang, setLang, LANGS } from './i18n.js?v=8';
-import { MATCH_URL } from './config.js?v=8';
-import { BUILD } from './net.js?v=8';
-import { sfx, soundOn, musicWanted, setSound, setMusic, intro, track, earned, BADGES, daily, tipFor, qrSVG, tutorial, stats } from './extras.js?v=8';
+import { T, getLang, setLang, LANGS } from './i18n.js?v=9';
+import { MATCH_URL } from './config.js?v=9';
+import { legalHTML } from './legal.js?v=9';
+import { BUILD } from './net.js?v=9';
+import { sfx, soundOn, musicWanted, setSound, setMusic, intro, track, earned, BADGES, daily, tipFor, qrSVG, tutorial, stats } from './extras.js?v=9';
 
 // Lionstar – Oberfläche. Drei Modi: Einfach, Normal, Advanced.
-const BASE_URL = location.origin + location.pathname;
+// In der Store-App (Capacitor) gibt es keine eigene Web-Adresse: Einladungen zeigen dann auf die öffentliche Seite
+const NATIVE = !!window.Capacitor?.isNativePlatform?.();
+const CAP = window.Capacitor?.Plugins || {};
+const BASE_URL = NATIVE ? 'https://dz74sm8wyv-ux.github.io/Lionstar/' : location.origin + location.pathname;
+// Teilen: in der App über das native Teilen-Menü, im Browser über die Web-Share-API, sonst Link kopieren
+async function shareLink(data) {
+  if (CAP.Share) return CAP.Share.share({ ...data, dialogTitle: data.title });
+  if (navigator.share) return navigator.share(data);
+  await navigator.clipboard.writeText(data.url); toast(T('Link kopiert'));
+}
 const APP = 'Lionstar';
 
 const $app = document.getElementById('app');
@@ -128,6 +138,7 @@ async function applyPreset(name) {
 // Kurzes Vibrieren (Android per Vibration-API; iPhone ab iOS 18 über den Schalter-Trick, sonst stumm)
 let hapticEl = null;
 function buzz(ms = 40) {
+  if (CAP.Haptics) { CAP.Haptics.impact({ style: ms > 60 ? 'HEAVY' : ms > 30 ? 'MEDIUM' : 'LIGHT' }).catch(() => {}); return; }
   try { if (navigator.vibrate) { navigator.vibrate(ms); return; } } catch {}
   try {
     if (!hapticEl) {
@@ -252,7 +263,9 @@ function home(prefillCode = '') {
     ${themeBtn()}
     ${audioBtns()}
     <div class="muted" style="text-align:center">${T('Tipp: Über „Teilen → Zum Home-Bildschirm“ (iPhone) bzw. „App installieren“ (Android) wird Lionstar zur App.')}</div>
+    <button class="sec small infob" data-info>ℹ️ ${T('Info, Datenschutz und Impressum')}</button>
   </div>`;
+  $app.querySelectorAll('[data-info]').forEach(b => b.onclick = () => showInfo());
   $app.querySelectorAll('[data-lang]').forEach(b => b.onclick = () => { setLang(b.dataset.lang); reHome(); });
   $app.querySelectorAll('[data-big]').forEach(b => b.onclick = () => { toggleBig(); reHome(); });
   $app.querySelectorAll('[data-eco]').forEach(b => b.onclick = () => { toggleEco(); reHome(); });
@@ -299,8 +312,8 @@ function home(prefillCode = '') {
   document.getElementById('joinpre')?.addEventListener('click', async () => { const n = await nameOr(); if (n) startClient(prefillCode, n); });
   document.getElementById('tut').onclick = () => tutorial(openModal, closeModal, cardHTML, ok => { if (ok) toast(T('Super! Probier es jetzt gegen einen Bot. 🤖')); });
   document.getElementById('bdg').onclick = () => showBadges();
-  document.getElementById('resume')?.addEventListener('click', () => startHost({ resume: saved, prof: getProf() }));
-  document.getElementById('rejoin')?.addEventListener('click', () => { const n = getName(); if (n) startClient(last.code, n); });
+  document.getElementById('resume')?.addEventListener('click', () => startHost({ resume: saved, prof: saved.anon ? anonProf() : getProf(), anon: saved.anon }));
+  document.getElementById('rejoin')?.addEventListener('click', () => { if (last.anon) return startClient(last.code, last.anon, true); const n = getName(); if (n) startClient(last.code, n); });
   document.getElementById('rules').onclick = () => showRules();
 }
 
@@ -370,7 +383,11 @@ function onlineDialog(name) {
   draw();
 }
 // Schnelles Spiel: Warteschlange beim Matchmaking-Server, dann gemeinsamer Raumcode
-function quickMatch(name, mode, size) {
+// Fremde sehen bei der Online-Suche nur einen Zufallsnamen und keinen eigenen Spruch (kein freier Text an Unbekannte)
+const anonName = () => T('Löwe') + ' ' + (100 + (crypto.getRandomValues(new Uint16Array(1))[0] % 900));
+const anonProf = () => ({ ...getProf(), petName: '', motto: '' });
+function quickMatch(realName, mode, size) {
+  const name = anonName();
   let ws, done = false, t0 = Date.now(), timer;
   const stop = () => { done = true; clearInterval(timer); try { ws?.close(); } catch {} };
   const show = (have, need) => {
@@ -379,7 +396,7 @@ function quickMatch(name, mode, size) {
       ${sec >= 20 ? `<p class="muted">${T('Gerade sind wenige online. Möchtest du so lange gegen Bots spielen?')}</p>` : ''}
       <div class="row"><button class="sec" id="mcancel">${T('Abbrechen')}</button>${sec >= 20 ? `<button id="mbots" class="go">🤖 ${T('Mit Bots spielen')}</button>` : ''}</div>`, 'match');
     document.getElementById('mcancel').onclick = () => { stop(); closeModal(); };
-    document.getElementById('mbots')?.addEventListener('click', () => { stop(); closeModal(); localStorage.setItem('ls-botn', size - 1); botDialog(name); });
+    document.getElementById('mbots')?.addEventListener('click', () => { stop(); closeModal(); localStorage.setItem('ls-botn', size - 1); botDialog(realName); });
   };
   let have = 1;
   try { ws = new WebSocket(`${MATCH_URL}?mode=${mode}&size=${size}&v=${encodeURIComponent(BUILD)}&name=${encodeURIComponent(name)}`); }
@@ -392,8 +409,8 @@ function quickMatch(name, mode, size) {
     if (m.k === 'match' && typeof m.code === 'string' && CODE_RE.test(m.code)) {
       stop(); closeModal(); sfx('star');
       if (m.host) {
-        startHost({ name, prof: getProf(), code: m.code, opts: { mode, nights: 5 }, autoStart: size });
-      } else setTimeout(() => startClient(m.code, name), 1500);
+        startHost({ name, prof: anonProf(), code: m.code, opts: { mode, nights: 5 }, autoStart: size, anon: true });
+      } else setTimeout(() => startClient(m.code, name, true), 1500);
     }
   };
   ws.onerror = ws.onclose = () => { if (!done) { stop(); closeModal(); toast(T('Der Online-Server ist gerade nicht erreichbar.')); } };
@@ -444,6 +461,7 @@ async function reloadFresh(code) {
 function startHost(opts) {
   isHost = true;
   net = new Host(handlers, opts);
+  net.anon = !!opts.anon;
   if (opts.autoStart) {
     // Online-Spiel: sobald alle gefundenen Mitspieler im Raum sind, geht es los (nach 45 s auch mit weniger)
     const me = net, t0 = Date.now();
@@ -456,10 +474,11 @@ function startHost(opts) {
   history.replaceState(null, '', location.pathname);
   renderLobby();
 }
-function startClient(code, name) {
+function startClient(code, name, anon = false) {
   isHost = false;
-  localStorage.setItem('ls-last', JSON.stringify({ code }));
-  net = new Client(handlers, { code, name, prof: getProf(), fp: code === pre ? preFp : null });
+  localStorage.setItem('ls-last', JSON.stringify(anon ? { code, anon: name } : { code }));
+  net = new Client(handlers, { code, name, prof: anon ? anonProf() : getProf(), fp: code === pre ? preFp : null });
+  net.anon = anon;
   history.replaceState(null, '', location.pathname);
   $app.innerHTML = `<div class="home"><h2>${T('Raum {c}', { c: esc(code) })}</h2><div class="statusline" id="st">${T('Verbinde …')}</div><button class="sec" id="back">${T('Zurück')}</button></div>`;
   document.getElementById('back').onclick = leave;
@@ -505,8 +524,7 @@ function renderLobby() {
   renderStatus();
   document.getElementById('share').onclick = async () => {
     try {
-      if (navigator.share) await navigator.share({ title: APP, text: T('Spiel Lionstar mit! Raumcode: {c}', { c: code }), url: link });
-      else { await navigator.clipboard.writeText(link); toast(T('Link kopiert')); }
+      await shareLink({ title: APP, text: T('Spiel Lionstar mit! Raumcode: {c}', { c: code }), url: link });
     } catch {}
   };
   $app.querySelectorAll('[data-lmode]').forEach(b => b.onclick = () => { localStorage.setItem('ls-mode', b.dataset.lmode); net.setOpts({ ...opts, mode: b.dataset.lmode }); });
@@ -1159,7 +1177,7 @@ function render() {
       pr.lastGid = v.gid; pr.games++;
       const won = v.gameResult.ranking.find(r => r.i === v.me)?.winner;
       if (won) pr.wins++;
-      saveProf(pr); net?.updateProf?.(pr);
+      saveProf(pr); net?.updateProf?.(net.anon ? { ...pr, petName: '', motto: '' } : pr);
       trackEv('game'); if (won) { trackEv('win'); if (v.profs?.some(x => x?.bot === 'king')) trackEv('kingWin'); }
     }
   }
@@ -1479,6 +1497,12 @@ function showScores() {
   openModal(`<h2>${T('Punkte')}</h2>${roundTable(v)}${seriesTable(v)}<button data-m="close">OK</button>`);
 }
 
+// Info-Seite (Impressum, Datenschutz, Nutzungsbedingungen, Lizenzen) – Apple verlangt den Datenschutz-Link in der App
+function showInfo(tab = 'imp') {
+  openModal(`<h2>ℹ️ Lionstar</h2>${legalHTML(getLang(), tab)}<button data-m="close">${T('Schließen')}</button>`, 'info');
+  $modal.querySelectorAll('[data-ltab]').forEach(b => b.onclick = () => showInfo(b.dataset.ltab));
+}
+
 function showMenu() {
   openModal(`<h2>${T('Menü')}</h2><button class="sec" id="m-sc">${T('Punkteliste')}</button><button class="sec" id="m-ru">${T('Spielregeln')}</button>
     ${net?.local ? '' : `<button class="sec" id="m-sh">${T('Einladungslink teilen')}</button>`}
@@ -1487,8 +1511,10 @@ function showMenu() {
     ${ecoBtn()}
     ${themeBtn()}
     ${audioBtns()}
+    <button class="sec small" data-info>ℹ️ ${T('Info, Datenschutz und Impressum')}</button>
     <button class="${net?.local ? 'sec' : 'danger'}" id="m-lv">${T(net?.local ? 'Spiel beenden' : isHost ? 'Raum schließen' : 'Spiel verlassen')}</button><button data-m="close">${T('Zurück')}</button>`);
   $modal.querySelectorAll('[data-lang]').forEach(b => b.onclick = () => { setLang(b.dataset.lang); closeModal(); render(); });
+  $modal.querySelectorAll('[data-info]').forEach(b => b.onclick = () => showInfo());
   $modal.querySelectorAll('[data-big]').forEach(b => b.onclick = () => { toggleBig(); closeModal(); render(); });
   $modal.querySelectorAll('[data-eco]').forEach(b => b.onclick = () => { toggleEco(); closeModal(); render(); });
   $modal.querySelectorAll('[data-theme]').forEach(b => b.onclick = () => { cycleTheme(); closeModal(); render(); });
@@ -1497,7 +1523,7 @@ function showMenu() {
   document.getElementById('m-ru').onclick = () => showRules(view?.mode);
   if (document.getElementById('m-sh')) document.getElementById('m-sh').onclick = async () => {
     const link = `${BASE_URL}?r=${net.code}${net.fp ? '#h=' + net.fp : ''}`;
-    try { if (navigator.share) await navigator.share({ title: APP, url: link }); else { await navigator.clipboard.writeText(link); toast(T('Link kopiert')); } } catch {}
+    try { await shareLink({ title: APP, url: link }); } catch {}
   };
   document.getElementById('m-lv').onclick = () => { closeModal(); leave(); };
 }
@@ -1535,7 +1561,7 @@ function showRules(mode) {
 // ---------- Start ----------
 initLandscape(document.getElementById('land'));
 initAmbient(); applyTheme();
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+if (!NATIVE && 'serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 const params = new URLSearchParams(location.search);
 const pre = (params.get('r') || '').toUpperCase().slice(0, 5);
 const preFp = (new URLSearchParams(location.hash.slice(1)).get('h') || '').toLowerCase();
