@@ -1,6 +1,8 @@
 // Lionstar – Français. Schlüssel sind die deutschen Quelltexte; {x} sind Platzhalter.
 const strings = {
   // Build 2 (Kritik-Punkte)
+  'Neu in den Einstellungen: „Ich habe meine Brille nicht dabei“ zeigt die Zahlen auf den Karten extra groß.': 'Nouveau dans les réglages : « Je n\'ai pas mes lunettes » affiche les chiffres des cartes en très grand.',
+  'Hell oder Dunkel wechselst du jetzt direkt oben auf der Startseite.': 'Passe du clair au sombre directement en haut de l\'écran d\'accueil.',
   'Hell': 'Clair',
   'Dunkel': 'Sombre',
   'Tage': 'jours',
@@ -714,7 +716,8 @@ const strings = {
   '{n} versucht ein Rudel: {v} – nicht gleich. Die Karten bleiben bis zum nächsten Zug offen, die gezogene Karte kommt dazu.': '{n} tente une troupe : {v} – pas identiques. Les cartes restent visibles jusqu’au prochain tour, la carte piochée s’ajoute.',
   'Spielende! {w} gewinnen.': 'Fin de partie ! {w} gagnent.',
   'Spielende! {w} gewinnt.': 'Fin de partie ! {w} gagne.',
-  'Große Schrift': 'Grande police',
+  'Ich habe meine Brille nicht dabei': 'Je n’ai pas mes lunettes',
+  'Sehr große Zahlen auf den Karten, größere Schrift': 'Très grands chiffres sur les cartes, texte plus grand',
   'an': 'oui',
   'aus': 'non',
   'offline': 'hors ligne',

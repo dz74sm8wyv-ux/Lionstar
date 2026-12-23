@@ -1,6 +1,8 @@
 // Lionstar – English. Keys are the German source texts; {x} are placeholders.
 const strings = {
   // Build 2 (Kritik-Punkte)
+  "Neu in den Einstellungen: „Ich habe meine Brille nicht dabei“ zeigt die Zahlen auf den Karten extra groß.": "New in settings: “I don’t have my glasses” shows the numbers on the cards extra large.",
+  "Hell oder Dunkel wechselst du jetzt direkt oben auf der Startseite.": "Switch between light and dark right at the top of the home screen.",
   "Hell": "Light",
   "Dunkel": "Dark",
   "Tage": "days",
@@ -725,7 +727,8 @@ const strings = {
  "{n} versucht ein Rudel: {v} – nicht gleich. Die Karten bleiben bis zum nächsten Zug offen, die gezogene Karte kommt dazu.": "{n} tries a Pride: {v} – not equal. The cards stay face up until the next turn and the drawn card is added.",
  "Spielende! {w} gewinnen.": "Game over! {w} win.",
  "Spielende! {w} gewinnt.": "Game over! {w} wins.",
- "Große Schrift": "Large text",
+  'Ich habe meine Brille nicht dabei': 'I don’t have my glasses with me',
+  'Sehr große Zahlen auf den Karten, größere Schrift': 'Very large numbers on the cards, bigger text',
  "an": "on",
  "aus": "off",
  "offline": "offline",

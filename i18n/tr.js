@@ -1,6 +1,8 @@
 // Lionstar – Türkçe. Schlüssel sind die deutschen Quelltexte; {x} sind Platzhalter.
 const strings = {
   // Build 2 (Kritik-Punkte)
+  'Neu in den Einstellungen: „Ich habe meine Brille nicht dabei“ zeigt die Zahlen auf den Karten extra groß.': 'Ayarlarda yeni: „Gözlüğüm yanımda değil“ kartlardaki sayıları çok büyük gösterir.',
+  'Hell oder Dunkel wechselst du jetzt direkt oben auf der Startseite.': 'Açık ve koyu arasında ana ekranın üstünden geçiş yap.',
   'Hell': 'Açık',
   'Dunkel': 'Koyu',
   'Tage': 'gün',
@@ -714,7 +716,8 @@ const strings = {
   '{n} versucht ein Rudel: {v} – nicht gleich. Die Karten bleiben bis zum nächsten Zug offen, die gezogene Karte kommt dazu.': '{n} sürü deniyor: {v} – eşit değil. Kartlar sonraki hamleye kadar açık kalır, çekilen kart eklenir.',
   'Spielende! {w} gewinnen.': 'Oyun bitti! Kazananlar: {w}.',
   'Spielende! {w} gewinnt.': 'Oyun bitti! Kazanan: {w}.',
-  'Große Schrift': 'Büyük yazı',
+  'Ich habe meine Brille nicht dabei': 'Gözlüğüm yanımda değil',
+  'Sehr große Zahlen auf den Karten, größere Schrift': 'Kartlarda çok büyük sayılar, daha büyük yazı',
   'an': 'açık',
   'aus': 'kapalı',
   'offline': 'çevrimdışı',
