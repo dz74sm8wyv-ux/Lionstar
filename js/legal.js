@@ -1,6 +1,6 @@
 // Info-Seite: Impressum/Kontakt, Datenschutz, Nutzungsbedingungen, Lizenzen (Deutsch und Englisch).
 // Die Texte folgen den Entwürfen in den Projektdateien (lionstar-start/). Inhaberdaten kommen aus js/config.js.
-import { OWNER, RELAY_URL, MATCH_URL } from './config.js?v=38';
+import { OWNER, RELAY_URL, MATCH_URL } from './config.js?v=39';
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
 const L = {
@@ -16,7 +16,7 @@ const L = {
       ${owner(o, 'de')}`,
     dsg: o => `<p><b>Kurz gesagt:</b> Kein Konto, keine Werbung, keine Analyse- oder Tracking-Dienste. Name, Avatar, Einstellungen und Statistiken bleiben auf deinem Gerät.</p>
       <h3>Verantwortlich</h3><p>Verantwortlich ist der Anbieter laut Impressum.</p>${owner(o, 'de')}
-      <h3>Auf deinem Gerät</h3><p>Gespeichert werden Spielername, Avatar, Begleiter, Spruch, Sprache, Darstellung, Ton, Abzeichen, Statistiken, Extras-Einstellungen, Rivalen-Bilanz und der letzte Spielraum. Das ist für das Spiel unbedingt nötig (§ 25 Abs. 2 TDDDG, Art. 6 Abs. 1 lit. b DSGVO). Löschen: App deinstallieren oder die Website-Daten im Browser entfernen.</p>
+      <h3>Auf deinem Gerät</h3><p>Gespeichert werden Spielername, Avatar, Begleiter, Spruch, Sprache, Darstellung, Ton, Abzeichen, Statistiken, Extras-Einstellungen, Rivalen-Bilanz und der letzte Spielraum. Das ist für das Spiel unbedingt nötig (§ 25 Abs. 2 TDDDG, Art. 6 Abs. 1 lit. b DSGVO). Löschen: App deinstallieren oder die Website-Daten im Browser entfernen. Vibration und „Bildschirm bleibt an“ laufen nur auf deinem Gerät. Das Siegerbild entsteht auf deinem Gerät und wird nur geteilt, wenn du selbst auf „Teilen“ tippst, über die App, die du dabei auswählst.</p>
       <h3>Online spielen</h3><p>Beim Online-Spiel gehen Spielername, Avatar, Begleiter, Spruch, gewählte Verzierungen (Rahmen, Brüll-Effekt, Stimme, Sieg-Animation), Spielzüge, Emojis und die App-Version an die Mitspieler, Ende-zu-Ende verschlüsselt. ${RELAY_URL
         ? 'Die Weiterleitung läuft über unseren Vermittlungsdienst bei Cloudflare, Inc. (USA) mit Vertrag zur Auftragsverarbeitung und Zertifizierung nach dem EU-U.S. Data Privacy Framework. Cloudflare sieht nur verschlüsselte Daten und Verbindungsdaten wie die IP-Adresse. Gespeicherte Raumnachrichten werden 12 Stunden nach der letzten Aktivität gelöscht.'
         : 'Die Weiterleitung läuft über die öffentlichen MQTT-Server von HiveMQ (Deutschland) und EMQX (Standort auch außerhalb der EU möglich). Sie sehen nur verschlüsselte Daten und Verbindungsdaten wie die IP-Adresse.'} Rechtsgrundlage: Art. 6 Abs. 1 lit. b DSGVO.</p>
@@ -42,7 +42,7 @@ const L = {
       ${owner(o, 'en')}`,
     dsg: o => `<p><b>In short:</b> No account, no ads, no analytics or tracking. Your name, avatar, settings and statistics stay on your device.</p>
       <h3>Controller</h3><p>The controller is the provider named in the legal notice.</p>${owner(o, 'en')}
-      <h3>On your device</h3><p>Lionstar stores your player name, avatar, companion, motto, language, display and sound settings, badges, statistics, extras settings, rival record and your last game room. This is strictly necessary for the game (§ 25 (2) TDDDG, Art. 6 (1)(b) GDPR). To delete it, uninstall the app or clear the website data in your browser.</p>
+      <h3>On your device</h3><p>Lionstar stores your player name, avatar, companion, motto, language, display and sound settings, badges, statistics, extras settings, rival record and your last game room. This is strictly necessary for the game (§ 25 (2) TDDDG, Art. 6 (1)(b) GDPR). To delete it, uninstall the app or clear the website data in your browser. Vibration and keeping the screen on happen only on your device. The winner picture is created on your device and is only shared when you tap “Share” yourself, through the app you choose.</p>
       <h3>Playing online</h3><p>When you play online, your player name, avatar, companion, motto, chosen decorations (frame, roar effect, voice, victory animation), moves, emojis and app version are sent to the other players, end-to-end encrypted. ${RELAY_URL
         ? 'Messages are relayed by our own service at Cloudflare, Inc. (USA), under a data processing agreement and certified under the EU-U.S. Data Privacy Framework. Cloudflare only sees encrypted data and connection data such as your IP address. Stored room messages are deleted 12 hours after the last activity.'
         : 'Messages are relayed by the public MQTT servers of HiveMQ (Germany) and EMQX (possibly outside the EU). They only see encrypted data and connection data such as your IP address.'} Legal basis: Art. 6 (1)(b) GDPR.</p>
@@ -73,6 +73,12 @@ const LIBS = [
   ['Cinzel (Natanael Gama)', 'SIL OFL 1.1', 'https://github.com/NDISCOVER/Cinzel'],
   ['Fredoka (Milena Brandão)', 'SIL OFL 1.1', 'https://github.com/hafontia-zz/Fredoka'],
   ['Nunito (Vernon Adams)', 'SIL OFL 1.1', 'https://github.com/googlefonts/nunito'],
+  ['Lion Head, 3D-Modell der Kartendecks (Poly Haven)', 'CC0', 'https://polyhaven.com/a/lion_head'],
+  ['Pinhead, Tiersilhouetten auf den Karten', 'CC0', 'https://github.com/waysidemapping/pinhead'],
+  ['Schriften auf den Karten: Outfit', 'SIL OFL 1.1', 'https://github.com/Outfitio/Outfit-Fonts'],
+  ['Bodoni Moda (Owen Earl)', 'SIL OFL 1.1', 'https://github.com/indestructible-type/Bodoni'],
+  ['Exo 2 (Natanael Gama)', 'SIL OFL 1.1', 'https://github.com/NDISCOVER/Exo-2.0'],
+  ['Yeseva One (Jovanny Lemonad)', 'SIL OFL 1.1', 'https://fonts.google.com/specimen/Yeseva+One'],
   ['Capacitor (App-Hülle)', 'MIT', 'https://github.com/ionic-team/capacitor'],
   ['Capawesome Haptics (Robin Genz)', 'MIT', 'https://github.com/capawesome-team/capacitor-plugins'],
   ['Symbole von game-icons.net (Lorc, Delapouite)', 'CC BY 3.0', 'https://game-icons.net'],
