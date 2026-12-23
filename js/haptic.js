@@ -1,0 +1,66 @@
+// Vibration für Lionstar. In der App (iPhone/Android) über @capawesome/capacitor-haptics (MIT, mit Core-Haptics-Mustern), im Browser über die Vibration-API
+// (Android) bzw. den Schalter-Trick von iOS 18 in Safari. Abschaltbar in den Einstellungen (ls-haptic = '0').
+//
+// Stärken bewusst sparsam und hochwertig:
+//   tap    leicht   Karte antippen, greifen, Knopf
+//   draw   leicht   Karte ziehen
+//   place  mittel   Karte ablegen, tauschen, landet auf dem Stapel
+//   flip   leicht   Karte aufdecken / anschauen
+//   turn   doppelt  du bist am Zug
+//   heavy  stark    Brüllen, Kralle sticht durch
+//   success / warning / error   Erfolg, Hinweis, Fehlschlag (Zwilling, Sieg, Krönung)
+const P = () => window.Capacitor?.Plugins?.Haptics;
+const off = () => { try { return localStorage.getItem('ls-haptic') === '0'; } catch { return false; } };
+const IMPACT = { tap: 'LIGHT', draw: 'LIGHT', flip: 'LIGHT', place: 'MEDIUM', swap: 'MEDIUM', heavy: 'HEAVY' };
+const NOTE = { success: 'SUCCESS', warning: 'WARNING', error: 'ERROR' };
+const MS = { tap: 8, draw: 10, flip: 12, place: 22, swap: 26, heavy: 45, success: [18, 70, 30], warning: [30, 60, 30], error: [40, 50, 40, 50, 40] };
+let sw = null;
+function iosSwitch() { // Safari auf dem iPhone (ab iOS 18): ein unsichtbarer Schalter vibriert beim Umschalten
+  try {
+    if (!sw) { sw = document.createElement('label'); sw.style.cssText = 'position:fixed;left:-99px;top:-99px;opacity:0;pointer-events:none'; sw.innerHTML = '<input type="checkbox" switch>'; document.body.appendChild(sw); }
+    sw.click();
+  } catch {}
+}
+// Eigene Muster (Core Haptics auf dem iPhone, Vibrationseffekte auf Android). Ohne playPattern: Ersatzfolge aus einfachen Stößen.
+const PAT = {
+  // anschwellendes Brüllen: tiefes Grollen wird lauter, am Höhepunkt ein harter Stoß
+  roar: { events: [{ time: 0, duration: 900, intensity: 1, sharpness: .15 }, { time: 640, intensity: 1, sharpness: .7 }, { time: 760, intensity: .8, sharpness: .5 }],
+    parameterCurves: [{ parameter: 'INTENSITY', controlPoints: [{ time: 0, value: .15 }, { time: 600, value: 1 }, { time: 900, value: 0 }] }] },
+  // Krallenschlag: drei harte, knackige Spitzen und ein kurzes Reißen
+  claw: { events: [{ time: 0, intensity: 1, sharpness: 1 }, { time: 85, intensity: 1, sharpness: .95 }, { time: 170, intensity: 1, sharpness: .9 }, { time: 200, duration: 160, intensity: .65, sharpness: .85 }] },
+  // Krönung: drei steigende Schläge
+  crown: { events: [{ time: 0, intensity: .45, sharpness: .4 }, { time: 140, intensity: .7, sharpness: .55 }, { time: 280, intensity: 1, sharpness: .75 }, { time: 300, duration: 220, intensity: .5, sharpness: .3 }] },
+};
+const PAT_FALLBACK = { roar: [['tap', 0], ['place', 220], ['heavy', 520], ['place', 700]], claw: [['heavy', 0], ['heavy', 85], ['heavy', 170]], crown: [['tap', 0], ['place', 140], ['heavy', 280]] };
+let last = 0;
+export function haptic(kind = 'tap') {
+  if (PAT[kind]) {
+    if (off()) return;
+    const h = P();
+    if (h?.playPattern) { last = performance.now(); h.playPattern(PAT[kind]).catch(() => hapticSeq(PAT_FALLBACK[kind])); return; }
+    return void hapticSeq(PAT_FALLBACK[kind]);
+  }
+  if (off()) return;
+  const now = performance.now();
+  if (kind !== 'heavy' && !NOTE[kind] && now - last < 35) return; // nicht zu dicht hintereinander, sonst wirkt es billig
+  last = now;
+  const h = P();
+  if (h) {
+    if (NOTE[kind]) h.notification({ type: NOTE[kind] }).catch(() => {});
+    else if (kind === 'turn') { h.impact({ style: 'MEDIUM' }).catch(() => {}); setTimeout(() => h.impact({ style: 'LIGHT' }).catch(() => {}), 110); }
+    else h.impact({ style: IMPACT[kind] || 'LIGHT' }).catch(() => {});
+    return;
+  }
+  try { if (navigator.vibrate) { navigator.vibrate(kind === 'turn' ? [25, 90, 12] : MS[kind] ?? 10); return; } } catch {}
+  iosSwitch();
+}
+// Abfolge: [[art, nach ms], …], z. B. [['heavy', 0], ['tap', 80], ['tap', 160]]. Gibt eine Abbruch-Funktion zurück.
+export function hapticSeq(list) {
+  const ids = list.map(([k, t]) => setTimeout(() => { last = 0; haptic(k); }, t));
+  return () => ids.forEach(clearTimeout);
+}
+// Alte Schnittstelle (Millisekunden oder Muster) auf die neuen Arten abbilden
+export function buzz(ms = 40) {
+  if (Array.isArray(ms)) return ms.length >= 5 ? haptic('success') : haptic('turn');
+  haptic(ms >= 60 ? 'heavy' : ms >= 25 ? 'place' : 'tap');
+}

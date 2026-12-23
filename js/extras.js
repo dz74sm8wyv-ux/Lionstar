@@ -1,7 +1,7 @@
 // Spielgefühl: ruhige Klänge und Musik, Intro, Abzeichen, Tagesaufgabe, Tipps für die ersten Partien, QR-Code
-import { T } from './i18n.js?v=36';
-import qrcode from './vendor/qrcode.js?v=36';
-import * as S from './sound.js?v=36';
+import { T } from './i18n.js?v=38';
+import qrcode from './vendor/qrcode.js?v=38';
+import * as S from './sound.js?v=38';
 
 const ls = (k, d) => { try { const x = JSON.parse(localStorage.getItem(k) || 'null'); return x ?? d; } catch { return d; } };
 const lsSet = (k, v) => localStorage.setItem(k, JSON.stringify(v));
@@ -14,7 +14,7 @@ export const musicWanted = () => localStorage.getItem('ls-music') === '1';
 addEventListener('pointerdown', () => { if (soundOn() || musicWanted()) S.unlock(); if (musicWanted() && !musicOn) startMusic(); }, { passive: true });
 document.addEventListener('visibilitychange', () => S.suspend(document.hidden));
 const FX_SOUND = { draw: 'draw', exchange: 'place', discard: 'place', twin: 'flip', glance: 'flip', prowl: 'flip', pounce: 'place', call: 'roar', magic: 'magic', brueller: 'roar', komet: 'magic', wunschruf: 'magic', eclipse: 'magic', constellation: 'star', pranke: 'place', startPeek: 'flip' };
-const VOL = { roar: 1, flip: 1, place: 1, draw: 1, turn: 1, magic: 1, star: 1, tick: 1, win: 1 }; // Ausgleich steckt schon in sound.js (wie auf der Auswahlseite)
+const VOL = { roar: 1, flip: 1, place: 1, draw: 1, turn: 1, magic: 1, star: 1, tick: 1, win: 1, stretch: .8, pierce: 1, tear: .9, open: .8, crown: .9 }; // Ausgleich steckt schon in sound.js (wie auf der Auswahlseite)
 // voice: Löwenstimme (Plus) der Person, die brüllt
 const VOICE = { proud: [1, false], deep: [.8, false], young: [1.28, false], echo: [1, true] };
 export function sfx(name, voice) {
@@ -157,8 +157,8 @@ export function tutorial(openModal, closeModal, cardHTML, onDone) {
     { h: 'Zwei Karten merken', p: 'Zu Beginn darfst du dir zwei deiner verdeckten Karten ansehen. Tippe zwei Karten an!', body: `<div class="tcards">${[0, 1, 2, 3].map(i => B(i)).join('')}</div>`, task: 'flip2' },
     { h: 'Dein Zug', p: 'Zieh eine Karte und tausche sie gegen eine eigene (die alte kommt offen auf die Ablage) oder wirf sie ab. Du hast eine 2 gezogen: Tippe deine hohe 9 an, um sie zu tauschen!', body: `<div class="tcards"><div class="tdrawn">${C(2)}<small>${T('Gezogen')}</small></div><span class="tarrow">➜</span>${C(9, 'data-tsw="9"')}${C(1, 'data-tsw="1"')}</div>`, task: 'swap' },
     { h: 'Aktionskarten', p: 'Wirfst du eine frisch gezogene 5/6, 8/9 oder 10/11 ab, darfst du eine Aktion nutzen: 👁 Check (eigene Karte ansehen), 👀 Sneak (fremde Karte ansehen), 🔄 Switch (blind tauschen).', body: `<div class="tcards">${C(5)}${C(8)}${C(10)}</div>`, task: null },
-    { h: 'Löwenpaar', p: 'Hast du zwei gleiche Karten, kannst du beide zusammen gegen die gezogene tauschen. Dann hast du eine Karte weniger!', body: `<div class="tcards">${C(7)}${C(7)}<span class="tarrow">➜</span>${C(1)}</div>`, task: null },
-    { h: 'Brüll!', p: 'Glaubst du, du hast die kleinste Summe, brülle zu Beginn deines Zugs. Alle anderen haben noch einen Zug. Liegst du richtig: 0 Punkte. Sonst Summe + 7.', body: `<div class="troar">🦁 ${T('Brüll!')}</div>`, task: 'roar' },
+    { h: 'Löwenpaar', p: 'Hast du zwei gleiche Karten, kannst du beide zusammen gegen die gezogene tauschen. Dann hast du eine Karte weniger! Sind sie doch nicht gleich, bekommst du eine Karte dazu.', body: `<div class="tcards">${C(7)}${C(7)}<span class="tarrow">➜</span>${C(1)}</div>`, task: null },
+    { h: 'Brüll!', p: 'Glaubst du, du hast die kleinste Summe, brülle zu Beginn deines Zugs: Wisch den Löwen nach rechts. Alle anderen haben noch einen Zug. Liegst du richtig: 0 Punkte. Sonst Summe + 7.', body: `<div class="troar"><span class="tk">🦁</span>${T('Wischen für Brüll! ›››')}</div>`, task: 'roar' },
   ];
   let k = 0;
   const show = () => {
@@ -182,7 +182,12 @@ export function tutorial(openModal, closeModal, cardHTML, onDone) {
       if (el.dataset.tsw === '9') { sfx('place'); el.outerHTML = C(2); document.querySelector('.tdrawn').innerHTML = C(9) + `<small>${T('Ablage')}</small>`; done(); }
       else { el.classList.add('nope'); setTimeout(() => el.classList.remove('nope'), 500); }
     });
-    if (s.task === 'roar') document.querySelector('.troar').onclick = e => { e.currentTarget.classList.add('go'); sfx('roar'); done(); };
+    if (s.task === 'roar') { // wie im Spiel: wischen statt tippen
+      const tr = document.querySelector('.troar'), tk = tr.querySelector('.tk'); let x0 = null, ok = false;
+      tr.onpointerdown = e => { x0 = e.clientX; tr.setPointerCapture?.(e.pointerId); };
+      tr.onpointermove = e => { if (x0 === null || ok) return; const dx = Math.max(0, Math.min(tr.clientWidth - tk.offsetWidth - 8, e.clientX - x0)); tk.style.transform = `translateX(${dx}px)`; if (dx >= tr.clientWidth - tk.offsetWidth - 14) { ok = true; tr.classList.add('go'); sfx('roar'); done(); } };
+      tr.onpointerup = tr.onpointercancel = () => { x0 = null; if (!ok) tk.style.transform = ''; };
+    }
   };
   show();
 }
@@ -254,15 +259,13 @@ export function rankOf(p) {
 }
 
 // ======================= „Was ist neu?“ (einmal pro Update) =======================
-export const NEWS = { id: 21, items: [
-  ['🐾', 'Neue Wertung: Eine Löwenkralle schlitzt die Leinwand auf, und eure Karten schweben nacheinander auf die Stapel. Tippen überspringt.'],
-  ['🔎', 'Auf Laptop und Tablet sind die Karten jetzt etwas größer.'],
-  ['⭐', 'Alle Extras sind jetzt für alle kostenlos: fünf neue Kartendecks, Tische, Löwenstimmen und mehr. Tippe auf „Extras“.'],
-  ['🌍', 'Online ist da: Tippe auf „Online“ und spiel gegen Löwen aus aller Welt. Fremde sehen nur einen Zufallsnamen.'],
-  ['🌍', 'Die Savanne lebt: 30 neue Szenen im Hintergrund, von Erdmännchen und Flamingos bis zum Elefanten, der duscht.'],
-  ['🌌', 'Neuer Himmel: Polarlicht, Wetterleuchten in der Ferne, Wolken-Tiere und ein Sternbild, das golden aufwacht.'],
-  ['🌙', 'Im Spiel wächst der Mond Nacht für Nacht. In der letzten Nacht ist Vollmond.'],
-  ['🎉', 'Die Tiere fiebern mit: Sie jubeln bei Löwenpaar und Rudel, und am Ende gibt es ein Gruppenbild auf dem Felsen.'],
+export const NEWS = { id: 22, items: [
+  ['🦁', 'Neuer Look: Nachtblau und Gold, dunkel als Standard. Wer es pink mag, tippt oben auf „Rosé“.'],
+  ['🐾', 'Neue Wertung: Drei Krallen schneiden das Feld aus, es fällt zu Boden, und eure Karten fliegen nacheinander auf die Stapel.'],
+  ['👑', 'Am Ende wird der Sieger gekrönt, und ihr könnt ein Siegerbild teilen.'],
+  ['🌍', 'Lionstar spricht jetzt auch Französisch, Spanisch und Türkisch.'],
+  ['👆', 'Tauschen mit einem Tipp, Brüllen per Wischen, Pause im Spiel gegen Bots, und an jedem Gegner steht, was er zuletzt getan hat.'],
+  ['🔮', 'Die Brüll-Vorschau ist jetzt aus. In den Hausregeln kannst du sie wieder einschalten.'],
 ] };
 export function newsDue() {
   if (navigator.webdriver) return false; // automatische Tests nicht unterbrechen

@@ -2,8 +2,8 @@
 // Die Kacheln (Berge, Hügel, Wiese) entstehen im Hintergrund-Thread (landworker.js) –
 // hier wird nur noch mit voller Bildrate und Subpixel-Genauigkeit verschoben, daher ruckelt nichts.
 // Dazu kommen Wolken, ab und zu ein Regenbogen, Sonnenstrahlen und glitzernde Seen.
-import { lionStill } from './ambient.js?v=36';
-import { genChunk, setUnicorn, CW, pal, mix, rgb, hash } from './landgen.js?v=36';
+import { lionStill } from './ambient.js?v=38';
+import { genChunk, setUnicorn, setRose, CW, pal, mix, rgb, hash } from './landgen.js?v=38';
 
 const LAYERS = [
   // ext: die Ebene wird nach unten verlängert (gleiche Form, nur mehr Fuß), damit nie eine Lücke zur nächsten Ebene entsteht
@@ -12,7 +12,7 @@ const LAYERS = [
   { id: 'hill', f: .42, y0: .44, y1: .74, ext: .12 },
   { id: 'meadow', f: 1, y0: .58, y1: 1.0 },
 ];
-let curZoom = 1.035, TR = 1, MAXC = 40;
+let curZoom = 1.035, TR = 1, MAXC = 40, inGame = false;
 const SPEED = 17; // CSS-Pixel pro Sekunde auf der Wiesen-Ebene – gemächlich
 let cv, ctx, W = 0, H = 0, D = 1, cams = 0, lastT = 0, worker = null, gen = 0;
 const cache = new Map(), pending = new Set();
@@ -23,6 +23,15 @@ let skyC = null, skyAt = -1e9, skyKey = '';
 // Safari (und andere) können im Hintergrund-Thread scheitern, ohne einen Fehler zu melden. Dann fehlte der ganze Boden.
 // Deshalb: Fehler oder 3 s ohne Antwort -> Hintergrund-Thread aufgeben und die Kacheln im Hauptthread erzeugen.
 const lionImgs = {};
+// Look „Rosé“: andere Farbwelt, gleicher Rechenaufwand. Beim Umschalten entstehen die Kacheln neu und blenden sanft ein
+let rose = false;
+export function setLandLook(on) {
+  on = !!on; if (on === rose) return;
+  rose = on; setRose(on); skyKey = '';
+  for (const v of cache.values()) v.img.close?.();
+  cache.clear(); pending.clear(); gen++; fadeIn = 0;
+  window.lsLandKick?.();
+}
 let lastReply = 0, waitSince = 0;
 function dropWorker() {
   if (!worker) return;
@@ -36,7 +45,7 @@ export function initLandscape(canvas) {
   cams = (Date.now() / 1000 % 100000) * 2; // jeder startet an einer anderen Stelle der Reise
   try {
     if (typeof OffscreenCanvas === 'undefined' || !new OffscreenCanvas(1, 1).getContext('2d')) throw 0;
-    worker = new Worker(new URL('./landworker.js?v=36', import.meta.url), { type: 'module' });
+    worker = new Worker(new URL('./landworker.js?v=38', import.meta.url), { type: 'module' });
     worker.onmessage = e => { const { key, bmp, meta, err } = e.data; lastReply = performance.now(); if (err) return dropWorker(); pending.delete(key); if (key.endsWith('#' + gen)) cache.set(key, { img: bmp, meta }); else bmp.close?.(); window.lsLandKick?.(); };
     worker.onerror = dropWorker; worker.onmessageerror = dropWorker;
   } catch { worker = null; }
@@ -49,7 +58,7 @@ export function initLandscape(canvas) {
   }
   makeSprites();
   const resize = () => {
-    W = innerWidth; H = Math.max(innerHeight, cv.parentElement?.clientHeight || 0); D = Math.min(devicePixelRatio || 1, 2);
+    W = innerWidth; H = Math.max(innerHeight, cv.parentElement?.clientHeight || 0); D = inGame ? 1 : Math.min(devicePixelRatio || 1, 2);
     TR = Math.min(D, W > 900 ? 1.5 : 2); // Kacheln in Geräteauflösung: gestochen scharf
     MAXC = 4 * (Math.ceil(W / CW) + 4) + 4;
     cv.width = Math.round(W * D); cv.height = Math.round(H * D); cv.style.width = W + 'px'; cv.style.height = H + 'px';
@@ -67,11 +76,15 @@ export function initLandscape(canvas) {
   window.einhornReise = x => { cams = x; }; // zum Ausprobieren: an eine Stelle der Reise springen
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
   // flüssig mit 60 Bildern/s (auch auf 120-Hz-Bildschirmen gleichmäßig); bei verstecktem Tab oder „Akku sparen“ steht die Schleife ganz
-  const FRAME = 1000 / 60;
+  // Im laufenden Spiel liegt der Tisch über der Landschaft: dann reichen 30 Bilder/s und einfache Auflösung.
+  // Das spart auf dem iPhone den größten Teil der Rechenzeit (Messung 23.12.: Hauptursache für Ruckeln im Spiel).
   let running = false, lastDraw = -1e9, dirty = true;
   const still = () => document.documentElement.classList.contains('eco') || document.documentElement.classList.contains('calm');
   const loop = t => {
     if (document.hidden) { running = false; lastT = 0; return; }
+    const g = !!document.querySelector('#app .table');
+    if (g !== inGame) { inGame = g; const d = inGame ? 1 : Math.min(devicePixelRatio || 1, 2); if (d !== D) { D = d; cv.width = Math.round(W * D); cv.height = Math.round(H * D); } } // Kacheln bleiben, nur die Ausgabe wird gröber
+    const FRAME = inGame ? 1000 / 30 : 1000 / 60;
     if (t - lastDraw >= FRAME - 2) {
       const dt = lastT ? Math.min(.1, (t - lastT) / 1000) : 0; lastT = t; lastDraw = t;
       if (!still()) cams += dt * SPEED;
@@ -99,7 +112,7 @@ function want(L, c, hh, ex = 0) {
     const now = performance.now();
     if (!pending.size) waitSince = now;
     else if (now - waitSince > 3000 && now - lastReply > 3000) { dropWorker(); return null; }
-    pending.add(key); worker.postMessage({ key, id: L.id, c, hh, ex, f: L.f, R: TR }); return null;
+    pending.add(key); worker.postMessage({ key, id: L.id, c, hh, ex, f: L.f, R: TR, rose }); return null;
   }
   // Notlösung ohne Hintergrund-Thread: im Leerlauf erzeugen
   pending.add(key);
@@ -217,10 +230,10 @@ function drawSky(t) {
 
 // Regenbogen: hin und wieder spannt sich einer über die fernen Berge
 function drawBow(t) {
-  const f = .05, SEG = 2600, off = cams * f;
+  const f = .05, SEG = rose ? 1300 : 2600, off = cams * f;
   const k0 = Math.floor((off - W) / SEG), k1 = Math.floor((off + W * 2) / SEG);
   for (let k = k0; k <= k1; k++) {
-    if (hash(k * 41 + 2) > .42) continue;
+    if (hash(k * 41 + 2) > (rose ? .8 : .42)) continue; // im Look „Rosé“ fast immer einer am Himmel
     const w = Math.min(W * 1.3, 900), x = k * SEG + hash(k * 43) * SEG * .5 - off, y = H * .56 - w * .53;
     const a = .55 + .25 * Math.sin(t / 7000 + k); // atmet ganz leicht
     ctx.globalAlpha = a; ctx.drawImage(bowSprite, x, y, w, w * .53); ctx.globalAlpha = 1;

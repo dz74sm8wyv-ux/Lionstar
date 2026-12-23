@@ -4,9 +4,9 @@
 // - Jeder Spieler hat ein eigenes ECDH-Schlüsselpaar; Nachrichten zwischen Gastgeber und
 //   Spieler sind Ende-zu-Ende mit AES-GCM verschlüsselt. Andere Mitspieler und der Broker
 //   können verdeckte Karten nicht mitlesen. Zähler verhindern das Wiederabspielen von Aktionen.
-import * as E from './engine.js?v=36';
-import * as BOT from './bot.js?v=36';
-import { RELAY_URL } from './config.js?v=36';
+import * as E from './engine.js?v=38';
+import * as BOT from './bot.js?v=38';
+import { RELAY_URL } from './config.js?v=38';
 // Programmversion (aus ?v= der Modul-URL): alle im Raum müssen dieselbe haben, sonst fehlen Animationen oder Aktionen
 export const BUILD = new URL(import.meta.url).searchParams.get('v') || 'dev';
 
@@ -417,7 +417,8 @@ export class Host {
     if (this.state || this.seats.length >= E.MAX_PLAYERS || !BOT.LEVELS.includes(level)) return;
     const used = new Set(this.seats.map(s => s.name));
     const name = BOT.BOT_NAMES[level].find(n => !used.has(n)) || BOT.BOT_NAMES[level][0] + ' ' + (this.seats.length + 1);
-    const av = { cub: 20, lioness: 7, king: 0 }[level];
+    // jeder Bot ein eigenes Gesicht (Kritik 20), auch bei gleicher Stärke
+    const same = this.seats.filter(x => x.bot === level).length, av = ({ cub: [20, 19, 4, 3], lioness: [7, 2, 6, 8], king: [0, 1, 14, 15] }[level] || [0])[same % 4];
     this.seats.push({ id: 'bot-' + Math.random().toString(36).slice(2, 10), name, bot: level, mem: BOT.newMem(), lastN: 0, prof: { av, wins: 0, games: 0, pet: 0, petName: '', motto: '', bot: level } });
     this.push();
   }
@@ -436,6 +437,8 @@ export class Host {
       this.botT = setTimeout(() => {
         this.botT = null;
         if (this.closed || !this.state || this.state.seq !== seq) return this.botTick();
+        // lokales Spiel: Bots warten, solange bei dir ein Fenster offen ist (Menü, „Merk dir“ …) oder die App im Hintergrund liegt
+        if (this.local && this.paused?.()) { this.botT = setTimeout(() => { this.botT = null; this.botTick(); }, 350); return; }
         const r = E.applyAction(this.state, s.id, a);
         if (!r.ok) {
           // Sicherheitsnetz: falls ein Bot-Zug ungültig ist, einen einfachen gültigen Zug machen, damit das Spiel nie hängt
@@ -522,6 +525,8 @@ export class Host {
       info: this.state ? { round: this.state.round, rounds: this.state.rounds, mode: this.state.mode, totals: this.state.players.map(p => [p.name, p.total, p.id === 'host']) } : null,
     });
   }
+  // Lokales Spiel unterbrechen: Stand bleibt gespeichert, auf der Startseite geht es mit „Weiter“ weiter
+  suspend() { if (this.closed) return; this.save(); this.closed = true; clearInterval(this.hostT); clearTimeout(this.turnT); clearTimeout(this.botT); }
   async close() {
     this.closed = true; clearInterval(this.hostT); clearTimeout(this.turnT);
     localStorage.removeItem('ls-host');
